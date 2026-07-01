@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Survivor - Spelling Survival</title>
+<style>
+    /* 重置基本樣式，確保完美貼合筆電螢幕，無捲動條 */
+    body, html {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #050505;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        user-select: none;
+    }
+
+    /* 畫布設定 */
+    #gameCanvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+    }
+
+    /* 介面與文字設定 */
+    #ui {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        pointer-events: none;
+        z-index: 10;
+    }
+
+    h1 {
+        font-size: 4rem;
+        color: #fff;
+        text-shadow: 0 0 10px #f0f, 0 0 20px #f0f, 0 0 40px #f0f;
+        margin-bottom: 20px;
+        letter-spacing: 5px;
+        text-align: center;
+    }
+
+    /* 開始按鈕特效 */
+    #startBtn {
+        pointer-events: auto;
+        padding: 15px 40px;
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #0ff;
+        background: transparent;
+        border: 2px solid #0ff;
+        border-radius: 5px;
+        cursor: pointer;
+        text-transform: uppercase;
+        box-shadow: 0 0 15px #0ff, inset 0 0 10px #0ff;
+        transition: all 0.3s ease;
+    }
+
+    #startBtn:hover {
+        background: #0ff;
+        color: #000;
+        box-shadow: 0 0 30px #0ff, inset 0 0 20px #0ff;
+    }
+
+    #scoreBoard {
+        position: absolute;
+        top: 20px;
+        left: 30px;
+        font-size: 1.45rem;
+        font-weight: bold;
+        color: #0ff;
+        text-shadow: 0 0 10px #0ff;
+        z-index: 5;
+        line-height: 1.55;
+        letter-spacing: 0.5px;
+    }
+
+    #scoreBoard .hpText {
+        color: #ff5a7a;
+        text-shadow: 0 0 10px #ff2d55;
+    }
+
+    #scoreBoard .itemText {
+        color: #ffe86a;
+        text-shadow: 0 0 10px #ffd000;
+    }
+
+    /* 新增：發光道具英文題介面。平常隱藏，不會影響閃避遊戲操作 */
+    #quizOverlay {
+        position: absolute;
+        inset: 0;
+        display: none;
+        justify-content: center;
+        align-items: center;
+        background: radial-gradient(circle at center, rgba(255, 232, 90, 0.16), rgba(5, 5, 5, 0.92) 58%, rgba(0, 0, 0, 0.98));
+        backdrop-filter: blur(4px);
+        z-index: 20;
+        pointer-events: auto;
+    }
+
+    #quizOverlay.show {
+        display: flex;
+    }
+
+    #quizCard {
+        width: min(860px, 88vw);
+        max-height: 86vh;
+        padding: 28px 34px 30px;
+        box-sizing: border-box;
+        border: 2px solid #ffe86a;
+        border-radius: 18px;
+        background: linear-gradient(145deg, rgba(0, 20, 28, 0.96), rgba(35, 22, 0, 0.96));
+        box-shadow: 0 0 28px rgba(255, 232, 90, 0.7), inset 0 0 18px rgba(0, 255, 255, 0.22);
+        color: #fff;
+        text-align: center;
+    }
+
+    #quizTag {
+        display: inline-block;
+        padding: 7px 16px;
+        margin-bottom: 12px;
+        border: 1px solid #0ff;
+        border-radius: 999px;
+        color: #dfffff;
+        font-size: 1rem;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-shadow: 0 0 10px #0ff;
+        box-shadow: inset 0 0 10px rgba(0, 255, 255, 0.3), 0 0 12px rgba(0, 255, 255, 0.4);
+    }
+
+    #quizCounter {
+        margin: 0 0 12px;
+        color: #ffe86a;
+        font-size: 1.05rem;
+        font-weight: 700;
+        text-shadow: 0 0 10px #ffd000;
+    }
+
+    #quizQuestion {
+        margin: 10px auto 20px;
+        font-size: clamp(1.45rem, 3vw, 2.4rem);
+        line-height: 1.35;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        text-shadow: 0 0 12px rgba(255,255,255,0.4);
+    }
+
+    #quizOptions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .quizOption {
+        min-height: 66px;
+        padding: 12px 16px;
+        border: 2px solid rgba(255, 232, 90, 0.9);
+        border-radius: 14px;
+        background: rgba(255, 232, 90, 0.08);
+        color: #fff;
+        font-size: clamp(1rem, 2.1vw, 1.45rem);
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: inset 0 0 12px rgba(255, 232, 90, 0.14), 0 0 10px rgba(255, 232, 90, 0.18);
+        transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .quizOption:hover {
+        transform: translateY(-2px) scale(1.015);
+        background: rgba(255, 232, 90, 0.18);
+        box-shadow: inset 0 0 18px rgba(255, 232, 90, 0.24), 0 0 18px rgba(255, 232, 90, 0.36);
+    }
+
+    .quizOption.correct {
+        border-color: #22ff88;
+        background: rgba(34, 255, 136, 0.25);
+        box-shadow: 0 0 18px rgba(34, 255, 136, 0.75);
+    }
+
+    .quizOption.wrong {
+        border-color: #ff3333;
+        background: rgba(255, 51, 51, 0.28);
+        box-shadow: 0 0 18px rgba(255, 51, 51, 0.75);
+    }
+
+    .quizOption:disabled {
+        cursor: default;
+        transform: none;
+        opacity: 0.88;
+    }
+
+    #quizFeedback {
+        min-height: 32px;
+        margin-top: 18px;
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #fff;
+        text-shadow: 0 0 10px rgba(255,255,255,0.45);
+    }
+
+    #quizHint {
+        margin-top: 10px;
+        color: rgba(255,255,255,0.75);
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+
+    #ruleText {
+        max-width: 800px;
+        margin: 0 24px 18px;
+        color: rgba(255, 255, 255, 0.82);
+        text-align: center;
+        font-size: 1.05rem;
+        line-height: 1.6;
+        text-shadow: 0 0 10px rgba(0, 255, 255, 0.35);
+    }
+
+    #healthSetting {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 4px 0 22px;
+        padding: 10px 18px;
+        border: 1px solid rgba(255, 90, 122, 0.8);
+        border-radius: 999px;
+        background: rgba(255, 45, 85, 0.08);
+        color: #fff;
+        font-weight: 800;
+        box-shadow: 0 0 14px rgba(255, 45, 85, 0.25), inset 0 0 12px rgba(255, 45, 85, 0.12);
+    }
+
+    #startHealthInput {
+        width: 74px;
+        padding: 6px 8px;
+        border: 1px solid #ff5a7a;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.48);
+        color: #fff;
+        font-size: 1.05rem;
+        font-weight: 900;
+        text-align: center;
+        outline: none;
+        box-shadow: inset 0 0 8px rgba(255, 45, 85, 0.28);
+    }
+
+    #finalScoreBox {
+        display: none;
+        width: min(720px, 86vw);
+        margin: 0 24px 24px;
+        padding: 28px 30px;
+        border: 2px solid #ff3333;
+        border-radius: 22px;
+        background: linear-gradient(145deg, rgba(40, 0, 0, 0.93), rgba(0, 18, 28, 0.94));
+        color: #fff;
+        text-align: center;
+        box-shadow: 0 0 35px rgba(255, 51, 51, 0.75), inset 0 0 22px rgba(0, 255, 255, 0.18);
+    }
+
+    #finalScoreLabel {
+        font-size: clamp(1.2rem, 2vw, 1.7rem);
+        letter-spacing: 3px;
+        color: #ffe86a;
+        text-shadow: 0 0 14px #ffd000;
+        font-weight: 900;
+    }
+
+    #finalScoreValue {
+        margin-top: 8px;
+        font-size: clamp(4rem, 10vw, 8rem);
+        line-height: 1;
+        font-weight: 1000;
+        color: #fff;
+        text-shadow: 0 0 18px #fff, 0 0 32px #f00;
+    }
+
+    #finalScoreNote {
+        margin-top: 12px;
+        color: rgba(255,255,255,0.78);
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+
+
+
+    /* 拼字題介面：保留原本霓虹風格，僅補上字母點選所需版型 */
+    #spellingTimer {
+        margin: 8px 0 10px;
+        color: #ff5a7a;
+        font-size: 1.15rem;
+        font-weight: 1000;
+        text-shadow: 0 0 12px #ff2d55;
+    }
+
+    #answerSlots {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px auto 18px;
+        min-height: 58px;
+    }
+
+    .answerSlot, .fixedChar {
+        width: 42px;
+        height: 48px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: 10px;
+        font-size: 1.45rem;
+        font-weight: 1000;
+        text-transform: uppercase;
+    }
+
+    .answerSlot {
+        border: 2px solid #0ff;
+        color: #fff;
+        background: rgba(0, 255, 255, 0.08);
+        box-shadow: inset 0 0 12px rgba(0, 255, 255, 0.18), 0 0 12px rgba(0, 255, 255, 0.35);
+    }
+
+    .fixedChar {
+        width: 24px;
+        border: 0;
+        color: #ffe86a;
+        text-shadow: 0 0 10px #ffd000;
+    }
+
+    #quizOptions.letterGrid {
+        grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+        gap: 10px;
+        margin-top: 6px;
+    }
+
+    .letterBtn {
+        min-height: 58px;
+        padding: 8px 10px;
+        font-size: clamp(1.25rem, 2.5vw, 1.85rem);
+        text-transform: uppercase;
+    }
+
+    .letterBtn.used {
+        opacity: 0.36;
+        transform: scale(0.96);
+    }
+
+    #spellControls {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+    }
+
+    .spellControlBtn {
+        pointer-events: auto;
+        padding: 9px 18px;
+        border: 1px solid #0ff;
+        border-radius: 999px;
+        background: rgba(0, 255, 255, 0.08);
+        color: #dfffff;
+        font-size: 0.98rem;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: inset 0 0 10px rgba(0, 255, 255, 0.18), 0 0 10px rgba(0, 255, 255, 0.25);
+    }
+
+    @media (max-width: 720px) {
+        h1 {
+            font-size: 2.6rem;
+            text-align: center;
+        }
+
+        #scoreBoard {
+            top: 14px;
+            left: 16px;
+            font-size: 1.05rem;
+        }
+
+        #quizCard {
+            width: 92vw;
+            padding: 22px 18px;
+        }
+
+        #quizOptions {
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .quizOption {
+            min-height: 56px;
+        }
+    }
+</style>
+</head>
+<body>
+
+    <div id="scoreBoard">
+        SCORE: <span id="scoreValue">0</span>　
+        <span class="hpText">HP: <span id="healthValue">3 / 3</span></span><br>
+        <span class="itemText">ITEM: <span id="itemTimerValue">10s</span></span>　
+        CLEAR: <span id="clearValue">0</span>
+    </div>
+    
+    <div id="ui">
+        <h1 id="gameTitle">NEON SURVIVOR</h1>
+        <div id="finalScoreBox">
+            <div id="finalScoreLabel">FINAL SCORE</div>
+            <div id="finalScoreValue">0</div>
+            <div id="finalScoreNote">3 drops of HP are gone. Try again and survive longer!</div>
+        </div>
+        <div id="ruleText">Move to dodge the red blocks. Every 10 seconds, a glowing item appears. Touch it, listen to the Chinese clue, and click letters to spell the English word. Correct spelling clears all red blocks on the screen, but the difficulty does not reset.</div>
+        <label id="healthSetting">START HP
+            <input id="startHealthInput" type="number" min="1" max="20" value="3">
+        </label>
+        <button id="startBtn">START GAME</button>
+    </div>
+
+    <div id="quizOverlay">
+        <div id="quizCard">
+            <div id="quizTag">POWER ITEM SPELLING</div>
+            <div id="quizCounter">Clear Question</div>
+            <div id="quizQuestion">Question</div>
+            <div id="quizOptions"></div>
+            <div id="quizFeedback">聽中文意思，點選字母拼出英文。</div>
+            <div id="quizHint">每題限時 30 秒。答對：瞬間清空畫面上的紅色障礙物，但秒數累積的難度不會重置。答錯或逾時：不清場，繼續生存。</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('startBtn');
+    const ui = document.getElementById('ui');
+    const scoreValue = document.getElementById('scoreValue');
+    const gameTitle = document.getElementById('gameTitle');
+    const clearValue = document.getElementById('clearValue');
+    const healthValue = document.getElementById('healthValue');
+    const itemTimerValue = document.getElementById('itemTimerValue');
+    const startHealthInput = document.getElementById('startHealthInput');
+    const finalScoreBox = document.getElementById('finalScoreBox');
+    const finalScoreValue = document.getElementById('finalScoreValue');
+    const finalScoreNote = document.getElementById('finalScoreNote');
+    const quizOverlay = document.getElementById('quizOverlay');
+    const quizQuestion = document.getElementById('quizQuestion');
+    const quizOptions = document.getElementById('quizOptions');
+    const quizFeedback = document.getElementById('quizFeedback');
+    const quizCounter = document.getElementById('quizCounter');
+
+    // ===== 老師可自行調整的遊戲設定 =====
+    const DEFAULT_STARTING_HEALTH = 3;      // 預設血量：可改成 5、10 等
+    const ITEM_INTERVAL_SECONDS = 10;       // 每隔幾秒出現一次發光道具
+    const HIT_INVINCIBLE_FRAMES = 90;       // 扣血後短暫無敵時間，避免連續扣血太快
+    const CLEAR_SHIELD_FRAMES = 70;         // 答對清場後的短暫保護時間
+    const MAX_HEALTH_SETTING = 20;          // 開始畫面可設定的最高血量
+    // =====================================
+
+    // 螢幕自適應設定
+    let width, height;
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 遊戲變數
+    let isPlaying = false;
+    let isAnsweringQuiz = false;
+    let score = 0;
+    let clearCount = 0;
+    let maxHealth = DEFAULT_STARTING_HEALTH;
+    let health = DEFAULT_STARTING_HEALTH;
+    let shieldFrames = 0;
+    let hitInvincibleFrames = 0;
+    let frameCount = 0;
+    let enemies = [];
+    let powerItem = null;
+    let nextItemAtScore = ITEM_INTERVAL_SECONDS;
+    let currentQuestion = null;
+    let usedQuestionIndexes = [];
+    
+    // 玩家設定
+    const player = {
+        x: width / 2,
+        y: height / 2,
+        size: 20,
+        color: '#0ff'
+    };
+
+    // 英文題庫：附件 Word 檔 Big Jump Book 2 Unit 1–3 的重點單字拼字題
+    // 玩法：系統用中文語音提示，學生點選字母拼出英文；每題限時 30 秒，並混入干擾陷阱字母。
+    const SPELLING_TIME_LIMIT = 30;
+    const questionBank = [
+        {
+                "answer": "mother",
+                "zh": "媽媽"
+        },
+        {
+                "answer": "father",
+                "zh": "爸爸"
+        },
+        {
+                "answer": "sister",
+                "zh": "姐姐、妹妹"
+        },
+        {
+                "answer": "brother",
+                "zh": "哥哥、弟弟"
+        },
+        {
+                "answer": "grandpa",
+                "zh": "爺爺"
+        },
+        {
+                "answer": "grandma",
+                "zh": "奶奶"
+        },
+        {
+                "answer": "uncle",
+                "zh": "叔叔、舅舅、伯伯"
+        },
+        {
+                "answer": "aunt",
+                "zh": "阿姨、姑姑、嬸嬸"
+        },
+        {
+                "answer": "cousin",
+                "zh": "堂表兄弟姊妹"
+        },
+        {
+                "answer": "son",
+                "zh": "兒子"
+        },
+        {
+                "answer": "daughter",
+                "zh": "女兒"
+        },
+        {
+                "answer": "teacher",
+                "zh": "老師"
+        },
+        {
+                "answer": "doctor",
+                "zh": "醫生"
+        },
+        {
+                "answer": "nurse",
+                "zh": "護士"
+        },
+        {
+                "answer": "cook",
+                "zh": "廚師"
+        },
+        {
+                "answer": "run",
+                "zh": "跑步"
+        },
+        {
+                "answer": "walk",
+                "zh": "走路"
+        },
+        {
+                "answer": "sing",
+                "zh": "唱歌"
+        },
+        {
+                "answer": "dance",
+                "zh": "跳舞"
+        },
+        {
+                "answer": "jump",
+                "zh": "跳"
+        },
+        {
+                "answer": "climb",
+                "zh": "攀爬"
+        },
+        {
+                "answer": "read",
+                "zh": "閱讀"
+        },
+        {
+                "answer": "write",
+                "zh": "寫字"
+        },
+        {
+                "answer": "cook",
+                "zh": "煮菜"
+        },
+        {
+                "answer": "swim",
+                "zh": "游泳"
+        },
+        {
+                "answer": "fly",
+                "zh": "飛"
+        },
+        {
+                "answer": "draw",
+                "zh": "畫畫"
+        },
+        {
+                "answer": "ride a bike",
+                "zh": "騎腳踏車"
+        },
+        {
+                "answer": "speak English",
+                "zh": "說英文"
+        },
+        {
+                "answer": "drive a car",
+                "zh": "開車"
+        },
+        {
+                "answer": "play the piano",
+                "zh": "彈鋼琴"
+        },
+        {
+                "answer": "one",
+                "zh": "一"
+        },
+        {
+                "answer": "two",
+                "zh": "二"
+        },
+        {
+                "answer": "three",
+                "zh": "三"
+        },
+        {
+                "answer": "four",
+                "zh": "四"
+        },
+        {
+                "answer": "five",
+                "zh": "五"
+        },
+        {
+                "answer": "six",
+                "zh": "六"
+        },
+        {
+                "answer": "seven",
+                "zh": "七"
+        },
+        {
+                "answer": "eight",
+                "zh": "八"
+        },
+        {
+                "answer": "nine",
+                "zh": "九"
+        },
+        {
+                "answer": "ten",
+                "zh": "十"
+        },
+        {
+                "answer": "robot",
+                "zh": "機器人"
+        },
+        {
+                "answer": "doll",
+                "zh": "娃娃"
+        },
+        {
+                "answer": "kite",
+                "zh": "風箏"
+        },
+        {
+                "answer": "ball",
+                "zh": "球"
+        },
+        {
+                "answer": "toy car",
+                "zh": "玩具車"
+        },
+        {
+                "answer": "yo-yo",
+                "zh": "溜溜球"
+        },
+        {
+                "answer": "train",
+                "zh": "火車"
+        },
+        {
+                "answer": "plane",
+                "zh": "飛機"
+        },
+        {
+                "answer": "top",
+                "zh": "陀螺"
+        },
+        {
+                "answer": "dinosaur",
+                "zh": "恐龍"
+        }
+];
+
+    let spellingTimerInterval = null;
+    let spellingSecondsLeft = SPELLING_TIME_LIMIT;
+    let selectedLetters = [];
+    let letterButtonsLocked = false;
+
+    // 追蹤滑鼠/觸控位置
+    let mouseX = width / 2;
+    let mouseY = height / 2;
+
+    function updateMousePos(e) {
+        if (e.touches && e.touches.length > 0) {
+            mouseX = e.touches[0].clientX;
+            mouseY = e.touches[0].clientY;
+        } else {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        }
+    }
+    window.addEventListener('mousemove', updateMousePos);
+    window.addEventListener('touchmove', updateMousePos, {passive: false});
+
+    // --- Web Audio API 音效生成器 (無須外部檔案) ---
+    let audioCtx;
+    let bgmInterval;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    // 播放單一音效
+    function playSound(freq, type, duration, vol=0.1) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // 播放背景音樂 (簡易合成電子節拍)
+    function startBGM() {
+        if (bgmInterval) {
+            clearInterval(bgmInterval);
+        }
+        const notes = [110, 0, 110, 0, 220, 0, 110, 164]; // Cyberpunk Bassline
+        let step = 0;
+        bgmInterval = setInterval(() => {
+            if (!isPlaying) {
+                clearInterval(bgmInterval);
+                return;
+            }
+            if (notes[step] !== 0 && !isAnsweringQuiz) {
+                playSound(notes[step], 'sawtooth', 0.15, 0.05);
+            }
+            step = (step + 1) % notes.length;
+        }, 180); // 節奏速度
+    }
+
+    // 遊戲結束音效
+    function playGameOverSound() {
+        playSound(150, 'square', 0.5, 0.2);
+        setTimeout(() => playSound(100, 'square', 0.8, 0.2), 150);
+    }
+    // ------------------------------------------------
+
+    // 障礙物類別
+    class Enemy {
+        constructor() {
+            this.size = Math.random() * 15 + 10;
+            // 隨機從畫面的四個邊緣生成
+            const edge = Math.floor(Math.random() * 4);
+            if (edge === 0) { this.x = Math.random() * width; this.y = -this.size; } // 上
+            else if (edge === 1) { this.x = width + this.size; this.y = Math.random() * height; } // 右
+            else if (edge === 2) { this.x = Math.random() * width; this.y = height + this.size; } // 下
+            else { this.x = -this.size; this.y = Math.random() * height; } // 左
+
+            // 指向玩家當前大致位置的向量，加入一點隨機性
+            const angle = Math.atan2(player.y - this.y, player.x - this.x) + (Math.random() - 0.5) * 0.5;
+            // 隨著存活秒數慢慢增加速度；答題清場不會重置 score，因此難度仍會維持
+            const speed = (Math.random() * 2.25 + 1.75) + (score * 0.022); 
+            
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.color = '#f00';
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+        }
+
+        draw() {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = this.color;
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+            ctx.shadowBlur = 0; // 重置
+        }
+    }
+
+    // 發光道具：每 10 秒出現一次，碰到才觸發英文題
+    class PowerItem {
+        constructor() {
+            this.size = 18;
+            this.x = Math.random() * (width - 160) + 80;
+            this.y = Math.random() * (height - 160) + 80;
+            this.lifeFrames = 0;
+        }
+
+        update() {
+            this.lifeFrames++;
+        }
+
+        draw() {
+            const pulse = Math.sin(this.lifeFrames * 0.12) * 5;
+            const r = this.size + pulse;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.lifeFrames * 0.035);
+
+            ctx.shadowBlur = 28;
+            ctx.shadowColor = '#ffe86a';
+            ctx.fillStyle = '#ffe86a';
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const angle = (Math.PI * 2 / 10) * i - Math.PI / 2;
+                const radius = i % 2 === 0 ? r : r * 0.48;
+                const px = Math.cos(angle) * radius;
+                const py = Math.sin(angle) * radius;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#0ff';
+            ctx.strokeStyle = '#0ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#111';
+            ctx.font = '900 18px Segoe UI, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', 0, 1);
+            ctx.restore();
+            ctx.shadowBlur = 0;
+        }
+    }
+
+    function shuffleArray(array) {
+        const copy = array.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
+    function getAnswerLetters(answer) {
+        return answer.toLowerCase().replace(/[^a-z]/g, '').split('');
+    }
+
+    function speakChineseClue(text) {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance('請拼出：' + text);
+        utterance.lang = 'zh-TW';
+        utterance.rate = 0.86;
+        utterance.pitch = 1.08;
+        utterance.volume = 1;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function buildLetterChoices(answer) {
+        const targetLetters = getAnswerLetters(answer);
+        const distractorPool = 'abcdefghijklmnopqrstuvwxyz'.split('').filter(letter => !targetLetters.includes(letter));
+        const distractorCount = Math.min(8, Math.max(5, 12 - targetLetters.length));
+        const distractors = [];
+
+        while (distractors.length < distractorCount && distractorPool.length > 0) {
+            const index = Math.floor(Math.random() * distractorPool.length);
+            distractors.push(distractorPool.splice(index, 1)[0]);
+        }
+
+        return shuffleArray(targetLetters.concat(distractors));
+    }
+
+    function renderAnswerSlots() {
+        const slotBox = document.getElementById('answerSlots');
+        if (!slotBox || !currentQuestion) return;
+        slotBox.innerHTML = '';
+
+        let letterIndex = 0;
+        currentQuestion.answer.split('').forEach(char => {
+            if (/[a-zA-Z]/.test(char)) {
+                const slot = document.createElement('span');
+                slot.className = 'answerSlot';
+                slot.innerText = selectedLetters[letterIndex] ? selectedLetters[letterIndex].toUpperCase() : '';
+                slotBox.appendChild(slot);
+                letterIndex++;
+            } else {
+                const fixed = document.createElement('span');
+                fixed.className = 'fixedChar';
+                fixed.innerText = char;
+                slotBox.appendChild(fixed);
+            }
+        });
+    }
+
+    function clearSpellingTimer() {
+        if (spellingTimerInterval) {
+            clearInterval(spellingTimerInterval);
+            spellingTimerInterval = null;
+        }
+    }
+
+    function startSpellingTimer() {
+        clearSpellingTimer();
+        spellingSecondsLeft = SPELLING_TIME_LIMIT;
+        const timerBox = document.getElementById('spellingTimer');
+        if (timerBox) timerBox.innerText = 'TIME: ' + spellingSecondsLeft + 's';
+
+        spellingTimerInterval = setInterval(() => {
+            if (!isAnsweringQuiz || !currentQuestion) {
+                clearSpellingTimer();
+                return;
+            }
+            spellingSecondsLeft--;
+            if (timerBox) timerBox.innerText = 'TIME: ' + spellingSecondsLeft + 's';
+            if (spellingSecondsLeft <= 0) {
+                checkQuizAnswer('__TIME_UP__');
+            }
+        }, 1000);
+    }
+
+    function getNextQuestion() {
+        if (usedQuestionIndexes.length >= questionBank.length) {
+            usedQuestionIndexes = [];
+        }
+
+        let index;
+        do {
+            index = Math.floor(Math.random() * questionBank.length);
+        } while (usedQuestionIndexes.includes(index));
+
+        usedQuestionIndexes.push(index);
+        return questionBank[index];
+    }
+
+    function showPowerItemQuestion() {
+        isAnsweringQuiz = true;
+        currentQuestion = getNextQuestion();
+        selectedLetters = [];
+        letterButtonsLocked = false;
+
+        quizCounter.innerText = 'Spelling Power #' + (clearCount + 1) + ' ｜ ' + SPELLING_TIME_LIMIT + ' seconds';
+        quizQuestion.innerHTML = '<div>聽中文意思，點選字母拼出英文</div><div style="margin-top:8px;color:#ffe86a;text-shadow:0 0 10px #ffd000;">中文提示：' + currentQuestion.zh + '</div><div id="spellingTimer">TIME: ' + SPELLING_TIME_LIMIT + 's</div><div id="answerSlots"></div><div id="spellControls"><button class="spellControlBtn" id="replayClueBtn" type="button">🔊 重聽中文</button><button class="spellControlBtn" id="resetLettersBtn" type="button">↺ 重新點選</button></div>';
+        quizFeedback.innerText = '請在 30 秒內完成拼字。小心混入的陷阱字母！';
+        quizOptions.innerHTML = '';
+        quizOptions.classList.add('letterGrid');
+
+        const letters = buildLetterChoices(currentQuestion.answer);
+        letters.forEach((letter, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'quizOption letterBtn';
+            btn.innerText = letter;
+            btn.dataset.letter = letter;
+            btn.dataset.index = String(index);
+            btn.addEventListener('click', () => chooseLetter(btn));
+            quizOptions.appendChild(btn);
+        });
+
+        renderAnswerSlots();
+        quizOverlay.classList.add('show');
+
+        const replayBtn = document.getElementById('replayClueBtn');
+        const resetBtn = document.getElementById('resetLettersBtn');
+        if (replayBtn) replayBtn.addEventListener('click', () => speakChineseClue(currentQuestion.zh));
+        if (resetBtn) resetBtn.addEventListener('click', resetSelectedLetters);
+
+        startSpellingTimer();
+        speakChineseClue(currentQuestion.zh);
+        playSound(760, 'sine', 0.12, 0.08);
+        setTimeout(() => playSound(1020, 'sine', 0.12, 0.08), 120);
+    }
+
+    function chooseLetter(btn) {
+        if (!currentQuestion || letterButtonsLocked || btn.disabled) return;
+        const targetLength = getAnswerLetters(currentQuestion.answer).length;
+        selectedLetters.push(btn.dataset.letter);
+        btn.disabled = true;
+        btn.classList.add('used');
+        renderAnswerSlots();
+        playSound(520 + selectedLetters.length * 30, 'sine', 0.06, 0.05);
+
+        if (selectedLetters.length >= targetLength) {
+            const spelledAnswer = selectedLetters.join('').toLowerCase();
+            checkQuizAnswer(spelledAnswer);
+        }
+    }
+
+    function resetSelectedLetters() {
+        if (!currentQuestion || letterButtonsLocked) return;
+        selectedLetters = [];
+        quizOptions.querySelectorAll('.letterBtn').forEach(btn => {
+            btn.disabled = false;
+            btn.classList.remove('used', 'correct', 'wrong');
+        });
+        renderAnswerSlots();
+        quizFeedback.innerText = '已重新點選，請繼續拼字。';
+        playSound(420, 'triangle', 0.08, 0.06);
+    }
+
+    function finishPowerItemQuestion() {
+        clearSpellingTimer();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        quizOverlay.classList.remove('show');
+        quizOptions.classList.remove('letterGrid');
+        isAnsweringQuiz = false;
+        currentQuestion = null;
+        powerItem = null;
+        nextItemAtScore = score + ITEM_INTERVAL_SECONDS;
+        updateStatusBoard();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function checkQuizAnswer(choice) {
+        if (!currentQuestion || letterButtonsLocked) return;
+        letterButtonsLocked = true;
+        clearSpellingTimer();
+
+        const normalizedAnswer = getAnswerLetters(currentQuestion.answer).join('');
+        const isCorrect = choice === normalizedAnswer;
+        const buttons = quizOptions.querySelectorAll('.letterBtn');
+        buttons.forEach(btn => {
+            btn.disabled = true;
+            if (isCorrect && btn.classList.contains('used')) {
+                btn.classList.add('correct');
+            }
+        });
+
+        if (isCorrect) {
+            clearCount++;
+            clearValue.innerText = clearCount;
+            quizFeedback.innerText = 'Correct! 拼字正確：' + currentQuestion.answer + '。Red blocks cleared!';
+            playSound(880, 'triangle', 0.16, 0.12);
+            setTimeout(() => playSound(1320, 'triangle', 0.22, 0.12), 140);
+
+            setTimeout(() => {
+                enemies = [];                 // 只清除畫面上的紅色障礙物
+                shieldFrames = CLEAR_SHIELD_FRAMES;
+                finishPowerItemQuestion();    // 不重置 score / frameCount / 生成難度
+            }, 900);
+        } else {
+            buttons.forEach(btn => {
+                if (btn.classList.contains('used')) {
+                    btn.classList.add('wrong');
+                }
+            });
+            const timeMessage = choice === '__TIME_UP__' ? 'Time up! ' : 'Wrong! ';
+            quizFeedback.innerText = timeMessage + 'Correct spelling: ' + currentQuestion.answer + '｜No clear this time!';
+            playSound(180, 'sawtooth', 0.35, 0.14);
+            setTimeout(() => {
+                finishPowerItemQuestion();    // 答錯或逾時不清場，繼續從原本難度生存
+            }, 1600);
+        }
+    }
+
+    function updateStatusBoard() {
+        scoreValue.innerText = score;
+        healthValue.innerText = health + ' / ' + maxHealth;
+        clearValue.innerText = clearCount;
+
+        if (powerItem) {
+            itemTimerValue.innerText = 'READY';
+        } else {
+            const remain = Math.max(0, nextItemAtScore - score);
+            itemTimerValue.innerText = remain + 's';
+        }
+    }
+
+    // 繪製玩家
+    function drawPlayer() {
+        // 玩家緩動追蹤滑鼠 (增加操作手感)
+        player.x += (mouseX - player.x) * 0.15;
+        player.y += (mouseY - player.y) * 0.15;
+
+        // 邊界限制
+        player.x = Math.max(player.size, Math.min(width - player.size, player.x));
+        player.y = Math.max(player.size, Math.min(height - player.size, player.y));
+
+        const isProtected = shieldFrames > 0 || hitInvincibleFrames > 0;
+        ctx.globalAlpha = hitInvincibleFrames > 0 && frameCount % 10 < 5 ? 0.45 : 1;
+
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = player.color;
+        ctx.fillStyle = player.color;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // 內核發光
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.size * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // 答對發光道具題後 / 扣血後的短暫保護提示
+        if (isProtected) {
+            ctx.strokeStyle = shieldFrames > 0 ? 'rgba(34, 255, 136, 0.95)' : 'rgba(255, 90, 122, 0.95)';
+            ctx.lineWidth = 3;
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = shieldFrames > 0 ? '#22ff88' : '#ff2d55';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size + 13 + Math.sin(frameCount * 0.25) * 3, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.shadowBlur = 0;
+    }
+
+    // 碰撞偵測 (圓形與方形的簡易碰撞)
+    function checkCollision(enemy) {
+        const dx = player.x - enemy.x;
+        const dy = player.y - enemy.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        return distance < player.size + (enemy.size / 2) - 2; // 減2增加容錯率
+    }
+
+    function checkItemCollision(item) {
+        const dx = player.x - item.x;
+        const dy = player.y - item.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        return distance < player.size + item.size + 13;
+    }
+
+    function takeDamage() {
+        if (shieldFrames > 0 || hitInvincibleFrames > 0) return;
+
+        health--;
+        hitInvincibleFrames = HIT_INVINCIBLE_FRAMES;
+        updateStatusBoard();
+        playSound(120, 'sawtooth', 0.18, 0.16);
+        setTimeout(() => playSound(90, 'sawtooth', 0.22, 0.12), 100);
+
+        ctx.fillStyle = 'rgba(255, 0, 0, 0.28)';
+        ctx.fillRect(0, 0, width, height);
+
+        if (health <= 0) {
+            gameOver();
+        }
+    }
+
+    function spawnPowerItemIfNeeded() {
+        if (!powerItem && score >= nextItemAtScore) {
+            powerItem = new PowerItem();
+            updateStatusBoard();
+            playSound(620, 'sine', 0.15, 0.08);
+            setTimeout(() => playSound(920, 'sine', 0.18, 0.08), 140);
+        }
+    }
+
+    // 主遊戲迴圈
+    function gameLoop() {
+        if (!isPlaying) return;
+        if (isAnsweringQuiz) return;
+
+        // 殘影特效清空背景
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.3)';
+        ctx.fillRect(0, 0, width, height);
+
+        drawPlayer();
+
+        if (shieldFrames > 0) shieldFrames--;
+        if (hitInvincibleFrames > 0) hitInvincibleFrames--;
+
+        spawnPowerItemIfNeeded();
+
+        if (powerItem) {
+            powerItem.update();
+            powerItem.draw();
+            if (checkItemCollision(powerItem)) {
+                showPowerItemQuestion();
+                return;
+            }
+        }
+
+        // 生成敵人：分數越高代表存活越久，後面紅色障礙物會越來越多
+        // 答對清場只刪除目前畫面上的敵人，不會重置 score，所以這裡的生成數量仍照原本秒數運作。
+        const spawnInterval = Math.max(7, 50 - Math.floor(score * 1.25));
+        const spawnCount = Math.min(6, 1 + Math.floor(score / 18));
+        if (frameCount % spawnInterval === 0) {
+            for (let i = 0; i < spawnCount; i++) {
+                enemies.push(new Enemy());
+            }
+        }
+
+        // 更新與繪製敵人
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            let e = enemies[i];
+            e.update();
+            e.draw();
+
+            // 碰撞判斷：撞到紅色障礙物扣 1 血，不再直接進入英文題
+            if (shieldFrames <= 0 && hitInvincibleFrames <= 0 && checkCollision(e)) {
+                enemies.splice(i, 1);
+                takeDamage();
+                if (!isPlaying) return;
+                break;
+            }
+
+            // 移除畫面外的敵人以節省效能
+            if (e.x < -100 || e.x > width + 100 || e.y < -100 || e.y > height + 100) {
+                enemies.splice(i, 1);
+            }
+        }
+
+        frameCount++;
+
+        // 分數每秒 +1，讓分數一分一分慢慢上升
+        if (frameCount % 60 === 0) {
+            score++;
+            updateStatusBoard();
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // 開始遊戲
+    function startGame() {
+        initAudio();
+        const chosenHealth = parseInt(startHealthInput.value, 10);
+        maxHealth = Number.isFinite(chosenHealth) ? Math.min(MAX_HEALTH_SETTING, Math.max(1, chosenHealth)) : DEFAULT_STARTING_HEALTH;
+        startHealthInput.value = maxHealth;
+        health = maxHealth;
+
+        isPlaying = true;
+        isAnsweringQuiz = false;
+        score = 0;
+        clearCount = 0;
+        shieldFrames = 0;
+        hitInvincibleFrames = 0;
+        frameCount = 0;
+        enemies = [];
+        powerItem = null;
+        nextItemAtScore = ITEM_INTERVAL_SECONDS;
+        currentQuestion = null;
+        usedQuestionIndexes = [];
+        updateStatusBoard();
+        quizOverlay.classList.remove('show');
+        ui.style.display = 'none';
+        finalScoreBox.style.display = 'none';
+        gameTitle.innerText = "NEON SURVIVOR";
+        gameTitle.style.color = "#fff";
+        gameTitle.style.textShadow = "0 0 10px #f0f, 0 0 20px #f0f, 0 0 40px #f0f";
+        startBtn.innerText = "START GAME";
+        
+        // 將滑鼠初始位置設在中央
+        mouseX = width / 2;
+        mouseY = height / 2;
+        player.x = width / 2;
+        player.y = height / 2;
+
+        startBGM();
+        gameLoop();
+    }
+
+    // 遊戲結束
+    function gameOver() {
+        isPlaying = false;
+        isAnsweringQuiz = false;
+        if (bgmInterval) clearInterval(bgmInterval);
+        clearSpellingTimer();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        playGameOverSound();
+        gameTitle.innerText = "GAME OVER";
+        gameTitle.style.color = "#f00";
+        gameTitle.style.textShadow = "0 0 20px #f00";
+        finalScoreValue.innerText = score;
+        finalScoreNote.innerText = 'You survived for ' + score + ' seconds. Correct clears: ' + clearCount + '.';
+        finalScoreBox.style.display = 'block';
+        startBtn.innerText = "PLAY AGAIN";
+        ui.style.display = 'flex';
+        
+        // 最終畫面閃爍紅光
+        ctx.fillStyle = 'rgba(255, 0, 0, 0.4)';
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    // 初始畫面設定
+    startHealthInput.value = DEFAULT_STARTING_HEALTH;
+    updateStatusBoard();
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+</script>
+</body>
+</html>
